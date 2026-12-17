@@ -123,14 +123,6 @@ function render(){
 }
 filter.onchange=()=>{render();sync()}
 update(params.get('org'))
-document.querySelector('.focus').onclick = event => {
-  event.preventDefault()
-  server=''
-  update('National Guard')
-  sync()
-  document.querySelector('#career').scrollIntoView()
-}
-
 let timer
 document.querySelector('#copy').onclick=async function(){
   const url = new URL(location.href)
@@ -145,4 +137,3 @@ document.querySelector('#copy').onclick=async function(){
     window.prompt('Скопируйте ссылку',url.href)
   }
 }
-
