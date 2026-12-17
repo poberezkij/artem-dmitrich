@@ -39,24 +39,78 @@ function sync() {
   url.hash='career'
   if(location.protocol!=='file:') history.replaceState(null,'',url)
 }
-const icons = {
-  'National Guard':'M20 6 24 15 34 16 26 23 28 33 20 28 12 33 14 23 6 16 16 15Z',
-  Government:'M5 15 20 6 35 15ZM8 17h4v11H8zm10 0h4v11h-4zm10 0h4v11h-4zM5 30h30v3H5Z',
-  EMS:'M16 8h8v9h9v8h-9v9h-8v-9H7v-8h9Z',
-  LSSD:'M20 6 33 28H7ZM20 36 7 14H33Z',
-  LSPD:'M8 10 20 14 32 10V23L20 34 8 23Z',
-  'Federal Investigation Bureau':'M6 10H34L29 16H11ZM12 19H28L20 33Z',
-  'Мексиканская Мафия':'M20 6 31 20 20 35 9 20Z',
-  'Армянская Мафия':'M7 11 15 17 20 8 25 17 33 11 30 29H10Z'
+const symbols = {
+  all:'<path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z"/>',
+  plane:'<path d="M12 1c1.4 0 1.7 3.8 2.2 9l7 5v2.3l-7.5-1.6-.4 3.8 2.9 2.2V23L12 22l-4.2 1v-1.3l2.9-2.2-.4-3.8-7.5 1.6V15l7-5C10.3 4.8 10.6 1 12 1"/>',
+  shield:'<path fill-rule="evenodd" d="M12 1q4 3.5 9 4v6q0 8-9 12-9-4-9-12V5q5-.5 9-4m0 4.6-1.5 4.2H6l3.7 2.7-1.4 4.4 3.7-2.7 3.7 2.7-1.4-4.4L18 9.8h-4.5Z"/>',
+  medic:'<path stroke="currentColor" stroke-width="5" d="M12 1v22M2.5 6.5l19 11M2.5 17.5l19-11"/>',
+  bureau:'<path d="M5 2h15v4.5H10v4h8V15h-8v7H5Z"/>',
+  flag:'<path d="M3 2h2v20H3zm3 1q4 2 8 0t7 0v3q-3-2-7 0T6 6zm0 5q4 2 8 0t7 0v3q-3-2-7 0t-8 0zm0 5q4 2 8 0t7 0v3q-3-2-7 0t-8 0z"/>',
+  group:'<circle cx="12" cy="8" r="3.6"/><circle cx="4.7" cy="6" r="2.7"/><circle cx="19.3" cy="6" r="2.7"/><path d="M6 21v-2a6 6 0 0 1 12 0v2zm-5-5v-2q0-5 5-4l1.5 2Q5 13 4.6 16zm22 0v-2q0-5-5-4l-1.5 2q2.5 1 2.9 4z"/>'
 }
+const marks={
+  'National Guard':['plane','#426752'],Government:['flag','#4555a0'],
+  EMS:['medic','#b43c55'],LSPD:['shield','#245fba'],LSSD:['shield','#936420'],
+  'Federal Investigation Bureau':['bureau','#343e52'],
+  'Мексиканская Мафия':['group','#19786c'],'Армянская Мафия':['group','#865198']
+}
+function mark(org){
+  const [name,color]=marks[org]||['all','#516073']
+  return '<span class="mark" aria-hidden="true" style="color:'+color+'"><svg viewBox="0 0 24 24">'+symbols[name]+'</svg></span>'
+}
+const trigger=document.querySelector('#trigger'), menu=document.querySelector('#choices')
+function refresh(){
+  trigger.innerHTML=mark(filter.value)+'<span>'+(filter.value||'Все фракции')+'</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>'
+  menu.replaceChildren()
+  for(const opt of filter.options){
+    const row=element(menu,'button')
+    row.type='button'
+    row.setAttribute('role','option')
+    row.setAttribute('aria-selected',opt.selected)
+    row.tabIndex=opt.selected?0:-1
+    row.innerHTML=mark(opt.value)
+    element(row,'span',opt.text)
+    element(row,'small',subset(server).filter(r=>!opt.value||r[2]===opt.value).length)
+    row.insertAdjacentHTML('beforeend','<svg viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></svg>')
+    row.onclick=()=>{closeMenu();filter.value=opt.value;filter.onchange();trigger.focus({preventScroll:true})}
+  }
+}
+function closeMenu(){
+  menu.hidden=true
+  trigger.setAttribute('aria-expanded','false')
+}
+function positionMenu(){
+  if(menu.hidden)return
+  const r=trigger.getBoundingClientRect(), below=innerHeight-r.bottom-20, above=r.top-86
+  const up=below<390 && above>below
+  menu.style.maxHeight=Math.max(128,up?above:below)+'px'
+  menu.classList.toggle('up',up)
+}
+function openMenu(){
+  menu.hidden=false
+  trigger.setAttribute('aria-expanded','true')
+  positionMenu()
+  const current=menu.querySelector('[aria-selected=true]')
+  current.focus({preventScroll:true})
+  menu.scrollTop=Math.max(0,current.offsetTop-menu.clientHeight/2)
+}
+trigger.onclick=()=>menu.hidden?openMenu():closeMenu()
+trigger.onkeydown=e=>{if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();openMenu()}}
+menu.onkeydown=e=>{
+  const rows=[...menu.children],i=rows.indexOf(document.activeElement)
+  if(e.key==='Escape'){closeMenu();trigger.focus();return}
+  const index={ArrowDown:(i+1)%rows.length,ArrowUp:(i+rows.length-1)%rows.length,Home:0,End:rows.length-1}[e.key]
+  if(index!==undefined){e.preventDefault();rows[i].tabIndex=-1;rows[index].tabIndex=0;rows[index].focus()}
+}
+for(const type of ['pointerdown','focusin']) document.addEventListener(type,e=>{if(!e.target.closest('.picker'))closeMenu()})
+window.addEventListener('resize',positionMenu)
+window.addEventListener('scroll',positionMenu,{passive:true})
 function render(){
-  list.replaceChildren()
+  refresh(); list.replaceChildren()
   for(const [place,rank,org,n,role,leader,nick] of subset(server)){
     if(filter.value && filter.value!==org) continue
     const card=element(list,'article')
-    const badge=element(card,'div','','insignia')
-    badge.setAttribute('aria-hidden','true')
-    badge.innerHTML='<svg viewBox="0 0 40 44" fill="currentColor"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M2 2H38V22Q38 33 20 42Q2 33 2 22Z"/><path d="'+(icons[org]||icons.LSPD)+'"/></svg>'
+    card.insertAdjacentHTML('beforeend',mark(org))
     const info=element(card,'div')
     element(card,'div',org+' · '+place,'org')
     element(info,'strong',role)
@@ -91,3 +145,4 @@ document.querySelector('#copy').onclick=async function(){
     window.prompt('Скопируйте ссылку',url.href)
   }
 }
+
