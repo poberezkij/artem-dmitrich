@@ -1,0 +1,42 @@
+name: Refresh portfolio PDF
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'Artem-Dmitrich.pdf'
+      - 'README.md'
+  workflow_dispatch:
+
+concurrency:
+  group: portfolio-pdf
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+  pages: write
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Export through the same download button as visitors
+        run: |
+          npm install --prefix "$RUNNER_TEMP/renderer" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          python3 -m http.server 8765 --bind 127.0.0.1 &
+          trap 'kill $!' EXIT
+          NODE_PATH="$RUNNER_TEMP/renderer/node_modules" node .github/export.cjs
+      - name: Save the updated fallback on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Artem-Dmitrich.pdf
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Refresh portfolio PDF from ${GITHUB_SHA:0:7}"
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin HEAD:main
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"

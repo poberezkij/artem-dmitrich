@@ -16,7 +16,11 @@ const empty = document.querySelector('#empty')
 const total = career.length
 document.querySelector('#total').textContent = total
 document.querySelector('#orgs').textContent = distinct(career,2).length
-document.querySelector('#noun').textContent = total%100>=11 && total%100<=14 ? 'назначений' : total%10===1 ? 'назначение' : [2,3,4].includes(total%10) ? 'назначения' : 'назначений'
+function plural(n, one, few, many) {
+  return n%100>=11 && n%100<=14 ? many : n%10===1 ? one : [2,3,4].includes(n%10) ? few : many
+}
+document.querySelector('#noun').textContent = plural(total,'назначение','назначения','назначений')
+document.querySelector('#orgNoun').textContent = plural(distinct(career,2).length,'фракция','фракции','фракций')
 
 function element(parent, tag, text='', cls='') {
   const node = document.createElement(tag)
