@@ -118,3 +118,7 @@ article p{display:block;font-size:13px}.nick:before{content:none}strong{font-siz
 @media(max-width:410px){#tabs span{display:none}.stats{font-size:11px}.stats div{padding-left:3%}}
 @media(max-width:360px){.stats div:last-child{max-width:105px}#tabs{font-size:12px}.brand{font-size:16px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}:root{scroll-behavior:auto}.pause{display:none}}
+.art img:not(.soldier),.art canvas{opacity:.42;filter:blur(3px);transform:scale(.97)}
+.art .soldier{z-index:1;top:8%;height:161%;max-width:none;width:auto;aspect-ratio:auto;filter:drop-shadow(0 0 16px #416cbd66);mask-image:linear-gradient(black 42%,transparent 57%);animation:enter .8s both}
+.art{clip-path:inset(0 -10%)}.pause{z-index:2}
+@media(max-width:760px){.art{clip-path:inset(0 -5% -16px)}.art .soldier{mask-image:linear-gradient(black 38%,transparent 57%)}}
