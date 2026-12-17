@@ -5,6 +5,9 @@ const distinct = (rows, col) => [...new Set(rows.map(row => row[col]))]
 const servers = distinct(career, 0)
 const params = new URLSearchParams(location.search)
 let server = servers.includes(params.get('server')) ? params.get('server') : ''
+const search = document.querySelector('input')
+search.value = params.get('q') || ''
+const empty = document.querySelector('#empty')
 const total = career.length
 document.querySelector('#total').textContent = total
 document.querySelector('#servers').textContent = servers.length
@@ -24,19 +27,22 @@ for (const name of ['', ...servers]) {
   button.onclick = () => { server = name; update(filter.value); sync() }
 }
 function update(org) {
-  Array.from(tabs.children).forEach((button,i)=>button.setAttribute('aria-pressed', ['',...servers][i]===server))
   const orgs = distinct(subset(server),2).sort()
   filter.replaceChildren(new Option('Все фракции',''),...orgs.map(o=>new Option(o,o)))
   if(orgs.includes(org)) filter.value=org
   render()
 }
-function sync() {
+function shareURL() {
   const url = new URL(location.href)
-  for(const [key,val] of [['server',server],['org',filter.value]]) {
+  for(const [key,val] of [['server',server],['org',filter.value],['q',search.value.trim()]]) {
     if(val) url.searchParams.set(key,val)
     else url.searchParams.delete(key)
   }
   url.hash='career'
+  return url
+}
+function sync(){
+  const url=shareURL()
   if(location.protocol!=='file:') history.replaceState(null,'',url)
 }
 const symbols = {
@@ -106,10 +112,22 @@ for(const type of ['pointerdown','focusin']) document.addEventListener(type,e=>{
 window.addEventListener('resize',positionMenu)
 window.addEventListener('scroll',positionMenu,{passive:true})
 function render(){
-  refresh(); list.replaceChildren()
-  for(const [place,rank,org,n,role,leader,nick] of subset(server)){
-    if(filter.value && filter.value!==org) continue
+  refresh()
+  list.replaceChildren()
+  const terms=search.value.toLowerCase().trim().split(/\s+/)
+  const matches=row=>terms.every(word=>row.join(' ').toLowerCase().includes(word))
+  const filtered=career.filter(row=>(!filter.value || row[2]===filter.value) && matches(row))
+  ;[...tabs.children].forEach((button,i)=>{
+    const place=['',...servers][i]
+    button.setAttribute('aria-pressed',place===server)
+    const count=filtered.filter(row=>!place||row[0]===place).length
+    button.querySelector('span').textContent=count
+    button.disabled=!!place && !count && place!==server
+  })
+  for(const [place,rank,org,n,role,leader,nick] of filtered){
+    if(server && server!==place) continue
     const card=element(list,'article')
+    card.style.animationDelay=Math.min(list.childElementCount-1,7)*32+'ms'
     card.insertAdjacentHTML('beforeend',mark(org))
     const info=element(card,'div')
     element(card,'div',org+' · '+place,'org')
@@ -120,19 +138,36 @@ function render(){
     const [x,y]=rank.split('/')
     element(element(grade,'span','','bar'),'i').style.width=100*x/y+'%'
   }
+  document.querySelector('#count').textContent=list.childElementCount
+  empty.hidden=!!list.childElementCount
 }
-filter.onchange=()=>{render();sync()}
+empty.querySelector('button').onclick=()=>{
+  search.value=''
+  server=''
+  update('')
+  sync()
+  search.focus()
+}
+search.oninput=()=>{render();sync()}
+window.addEventListener('popstate',()=>{
+  if(location.protocol==='file:')return
+  const state=new URLSearchParams(location.search)
+  server=servers.includes(state.get('server'))?state.get('server'):''
+  search.value=state.get('q')||''
+  update(state.get('org'))
+})
+filter.onchange=()=>{update(filter.value);sync()}
 update(params.get('org'))
 let timer
 document.querySelector('#copy').onclick=async function(){
-  const url = new URL(location.href)
-  url.hash='career'
+  const url = shareURL()
   const label=this.querySelector('span')
   try {
     await navigator.clipboard.writeText(url.href)
+    this.classList.add('done')
     label.textContent='Ссылка скопирована'
     clearTimeout(timer)
-    timer=setTimeout(()=>label.textContent='Скопировать ссылку',2200)
+    timer=setTimeout(()=>{this.classList.remove('done');label.textContent='Скопировать ссылку'},2200)
   } catch {
     window.prompt('Скопируйте ссылку',url.href)
   }
