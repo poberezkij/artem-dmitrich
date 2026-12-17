@@ -1,16 +1,21 @@
 const tabs = document.querySelector('#tabs')
-const filter = document.querySelector('select')
+const filter = document.querySelector('.picker select')
 const list = document.querySelector('#rows')
 const distinct = (rows, col) => [...new Set(rows.map(row => row[col]))]
-const servers = distinct(career, 0)
+const projects = document.querySelector('#projects')
+const names = distinct(career,7)
+if(names.length>1) projects.add(new Option('Все проекты',''))
+for(const name of names) projects.add(new Option(name,name))
+projects.disabled=names.length===1
+let servers=[]
 const params = new URLSearchParams(location.search)
-let server = servers.includes(params.get('server')) ? params.get('server') : ''
+let server = ''
 const search = document.querySelector('input')
 search.value = params.get('q') || ''
 const empty = document.querySelector('#empty')
 const total = career.length
 document.querySelector('#total').textContent = total
-document.querySelector('#servers').textContent = servers.length
+document.querySelector('#orgs').textContent = distinct(career,2).length
 document.querySelector('#noun').textContent = total%100>=11 && total%100<=14 ? 'назначений' : total%10===1 ? 'назначение' : [2,3,4].includes(total%10) ? 'назначения' : 'назначений'
 
 function element(parent, tag, text='', cls='') {
@@ -20,12 +25,21 @@ function element(parent, tag, text='', cls='') {
   parent.append(node)
   return node
 }
-const subset = name => career.filter(row => !name || row[0]===name)
-for (const name of ['', ...servers]) {
-  const button = element(tabs,'button',name || 'Все')
-  element(button,'span',subset(name).length)
-  button.onclick = () => { server = name; update(filter.value); sync() }
+const subset = name => career.filter(row => (!projects.value || row[7]===projects.value) && (!name || row[0]===name))
+function setProject(project,place){
+  projects.value=names.includes(project)?project:projects.options[0].value
+  servers=distinct(subset(''),0)
+  server=servers.includes(place)?place:''
+  document.querySelector('#places').textContent=servers.join(', ')
+  tabs.replaceChildren()
+  for (const name of ['', ...servers]) {
+    const button = element(tabs,'button',name || 'Все')
+    element(button,'span',subset(name).length)
+    button.onclick = () => { server = name; update(filter.value); sync() }
+  }
 }
+setProject(params.get("project"),params.get("server"))
+projects.onchange=()=>{setProject(projects.value);update(filter.value);sync()}
 function update(org) {
   const orgs = distinct(subset(server),2).sort()
   filter.replaceChildren(new Option('Все фракции',''),...orgs.map(o=>new Option(o,o)))
@@ -34,7 +48,7 @@ function update(org) {
 }
 function shareURL() {
   const url = new URL(location.href)
-  for(const [key,val] of [['server',server],['org',filter.value],['q',search.value.trim()]]) {
+  for(const [key,val] of [['project',names.length>1?projects.value:''],['server',server],['org',filter.value],['q',search.value.trim()]]) {
     if(val) url.searchParams.set(key,val)
     else url.searchParams.delete(key)
   }
@@ -116,7 +130,7 @@ function render(){
   list.replaceChildren()
   const terms=search.value.toLowerCase().trim().split(/\s+/)
   const matches=row=>terms.every(word=>row.join(' ').toLowerCase().includes(word))
-  const filtered=career.filter(row=>(!filter.value || row[2]===filter.value) && matches(row))
+  const filtered=subset('').filter(row=>(!filter.value || row[2]===filter.value) && matches(row))
   ;[...tabs.children].forEach((button,i)=>{
     const place=['',...servers][i]
     button.setAttribute('aria-pressed',place===server)
@@ -124,13 +138,13 @@ function render(){
     button.querySelector('span').textContent=count
     button.disabled=!!place && !count && place!==server
   })
-  for(const [place,rank,org,n,role,leader,nick] of filtered){
+  for(const [place,rank,org,n,role,leader,nick,project] of filtered){
     if(server && server!==place) continue
     const card=element(list,'article')
     card.style.animationDelay=Math.min(list.childElementCount-1,7)*32+'ms'
     card.insertAdjacentHTML('beforeend',mark(org))
     const info=element(card,'div')
-    element(card,'div',org+' · '+place,'org')
+    element(card,'div',org+' · '+place+(projects.value?'':' · '+project),'org')
     element(info,'strong',role)
     element(info,'p',n+'-й срок · Лидер — '+leader)
     element(info,'p',nick,'nick')
@@ -143,7 +157,7 @@ function render(){
 }
 empty.querySelector('button').onclick=()=>{
   search.value=''
-  server=''
+  setProject('')
   update('')
   sync()
   search.focus()
@@ -152,7 +166,7 @@ search.oninput=()=>{render();sync()}
 window.addEventListener('popstate',()=>{
   if(location.protocol==='file:')return
   const state=new URLSearchParams(location.search)
-  server=servers.includes(state.get('server'))?state.get('server'):''
+  setProject(state.get('project'),state.get('server'))
   search.value=state.get('q')||''
   update(state.get('org'))
 })

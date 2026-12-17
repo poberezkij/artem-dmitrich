@@ -33,7 +33,7 @@
     }
   }
 
-  refresh()
+  window.addEventListener("load", refresh, {once:true})
   setInterval(refresh, interval)
   document.addEventListener('visibilitychange', refresh)
   window.addEventListener('pageshow', refresh)
