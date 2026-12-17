@@ -58,11 +58,11 @@ function render(){
     badge.setAttribute('aria-hidden','true')
     badge.innerHTML='<svg viewBox="0 0 40 44" fill="currentColor"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M2 2H38V22Q38 33 20 42Q2 33 2 22Z"/><path d="'+(icons[org]||icons.LSPD)+'"/></svg>'
     const info=element(card,'div')
-    element(info,'span',org+' · '+place,'org')
+    element(card,'div',org+' · '+place,'org')
     element(info,'strong',role)
     element(info,'p',n+'-й срок · Лидер — '+leader)
-    element(info,'p',nick)
-    const grade=element(card,'div',rank,'rank')
+    element(info,'p',nick,'nick')
+    const grade=element(card,'div',rank,'rank'); grade.setAttribute('aria-label','Ранг '+rank)
     const [x,y]=rank.split('/')
     element(element(grade,'span','','bar'),'i').style.width=100*x/y+'%'
   }
@@ -76,11 +76,18 @@ document.querySelector('.focus').onclick = event => {
   sync()
   document.querySelector('#career').scrollIntoView()
 }
-function fitName(){
-  const title=document.querySelector('h1')
-  title.style.fontSize=''
-  const limit=title.parentElement.clientWidth*(innerWidth<=650 ? .87 : .56)
-  if(title.scrollWidth>limit) title.style.fontSize=parseFloat(getComputedStyle(title).fontSize)*limit/title.scrollWidth+'px'
+
+let timer
+document.querySelector('#copy').onclick=async function(){
+  const url = new URL(location.href)
+  url.hash='career'
+  const label=this.querySelector('span')
+  try {
+    await navigator.clipboard.writeText(url.href)
+    label.textContent='Ссылка скопирована'
+    clearTimeout(timer)
+    timer=setTimeout(()=>label.textContent='Скопировать ссылку',2200)
+  } catch {
+    window.prompt('Скопируйте ссылку',url.href)
+  }
 }
-fitName()
-window.addEventListener('resize',fitName)
